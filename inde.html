@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Absensi ASN Biro Umum - Setda Prov. NTT</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .print-area { padding: 0 !important; margin: 0 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen overflow-x-hidden">
+
+  <!-- ===================================================================== -->
+  <!-- HALAMAN LOGIN                                                         -->
+  <!-- ===================================================================== -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-7">
+      <div class="text-center mb-6">
+        <p class="text-[11px] font-bold tracking-wider uppercase text-[#0066AE]">PEMPROV NTT • SETDA PROV. NTT</p>
+        <h1 class="text-xl font-extrabold text-slate-900 mt-1">Sistem Absensi ASN Biro Umum</h1>
+        <p class="text-xs text-slate-500 mt-1">Login Admin atau Akun Petugas Scan Barcode (WITA)</p>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Username Akun</label>
+          <input id="loginUsername" type="text" required placeholder="admin"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0066AE] focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0066AE] focus:outline-none" />
+        </div>
+        <button id="loginBtn" type="submit"
+          class="w-full rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white font-semibold py-2.5 text-sm transition">
+          Masuk Sistem
+        </button>
+      </form>
+
+      <div id="loginError" class="hidden mt-3 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700"></div>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between gap-2">
+        <span>Zona Waktu: WITA</span>
+        <button type="button" onclick="toggleRecoveryBox()" class="text-[#0066AE] font-semibold hover:underline text-right">
+          Lupa password / Pulihkan akun?
+        </button>
+      </div>
+
+      <div id="recoveryBox" class="hidden mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+        <label class="block text-xs font-semibold text-slate-700">Cek password terdaftar di database sheet:</label>
+        <div class="flex gap-2">
+          <input id="recoveryUsername" type="text" placeholder="Username (admin / scan1)"
+            class="flex-1 min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-[#0066AE] focus:outline-none" />
+          <button type="button" onclick="handleRecoverPassword()"
+            class="rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-1.5 shrink-0">
+            Cek
+          </button>
+        </div>
+        <p id="recoveryResult" class="text-xs text-slate-700"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APLIKASI UTAMA (RESPONSIF HP & DESKTOP)                                -->
+  <!-- ===================================================================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col md:flex-row overflow-x-hidden">
+    <!-- Backdrop Drawer di HP -->
+    <div id="mobileDrawerBackdrop" onclick="closeMobileMenu()"
+      class="hidden md:hidden fixed inset-0 bg-slate-950/60 z-30 no-print"></div>
+
+    <!-- Sidebar / Drawer Navigasi -->
+    <aside id="sidebarDrawer"
+      class="no-print fixed md:static inset-y-0 left-0 z-40 w-64 -translate-x-full md:translate-x-0 transition-transform duration-200 bg-slate-900 text-slate-100 flex flex-col shrink-0">
+      <div class="p-5 border-b border-slate-800 flex items-start justify-between gap-2">
+        <div>
+          <p class="text-[10px] font-bold tracking-wider uppercase text-sky-400">ABSENSI ASN BIRO UMUM</p>
+          <h2 class="text-sm font-extrabold text-white mt-0.5">BIRO UMUM SETDA PROVINSI NTT</h2>
+          <p id="sidebarUserInfo" class="text-xs text-slate-400 mt-2">Admin • Administrator Absensi ASN</p>
+        </div>
+        <button type="button" onclick="closeMobileMenu()" class="md:hidden text-slate-400 hover:text-white text-lg leading-none px-1">
+          ✕
+        </button>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 text-sm overflow-y-auto">
+        <button type="button" data-tab="tab-dashboard" onclick="switchTab('tab-dashboard')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium bg-[#0066AE] text-white">
+          <span>📊</span><span>Dashboard</span>
+        </button>
+        <button type="button" data-tab="tab-scan" onclick="switchTab('tab-scan')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium text-slate-300 hover:bg-slate-800">
+          <span>📷</span><span>Scan Absensi</span>
+        </button>
+        <button type="button" data-tab="tab-lembur" onclick="switchTab('tab-lembur')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium text-slate-300 hover:bg-slate-800">
+          <span>⏱️</span><span>Absen Lembur</span>
+        </button>
+        <button type="button" data-tab="tab-grafik" onclick="switchTab('tab-grafik')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium text-slate-300 hover:bg-slate-800">
+          <span>📈</span><span>Grafik Kehadiran ASN</span>
+        </button>
+        <button type="button" data-tab="tab-pegawai" onclick="switchTab('tab-pegawai')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium text-slate-300 hover:bg-slate-800">
+          <span>👥</span><span>Data Pegawai</span>
+        </button>
+        <button type="button" data-tab="tab-manual" onclick="switchTab('tab-manual')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium text-slate-300 hover:bg-slate-800">
+          <span>✍️</span><span>Absen Manual</span>
+        </button>
+        <button type="button" data-tab="tab-kartu" onclick="switchTab('tab-kartu')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium text-slate-300 hover:bg-slate-800">
+          <span>🪪</span><span>Cetak Kartu QR</span>
+        </button>
+        <button type="button" data-tab="tab-rekap" onclick="switchTab('tab-rekap')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium text-slate-300 hover:bg-slate-800">
+          <span>📄</span><span>Laporan Rekap</span>
+        </button>
+        <button type="button" data-tab="tab-pengaturan" onclick="switchTab('tab-pengaturan')"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium text-slate-300 hover:bg-slate-800">
+          <span>⚙️</span><span>Pengaturan</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-slate-800">
+        <button type="button" onclick="handleLogout()"
+          class="w-full rounded-xl bg-slate-800 hover:bg-rose-700 text-slate-200 hover:text-white text-xs font-semibold py-2.5 transition">
+          Keluar Sistem
+        </button>
+      </div>
+    </aside>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 space-y-5 print-area">
+      <!-- Top Bar -->
+      <header class="no-print flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="openMobileMenu()" aria-label="Buka Menu"
+            class="md:hidden rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-sm font-bold text-slate-800 shrink-0">
+            ☰
+          </button>
+          <div class="min-w-0">
+            <h2 id="pageTitle" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Dashboard</h2>
+            <p id="pageSubtitle" class="text-xs text-slate-500 truncate">Rekapitulasi kehadiran apel pagi & scan real-time</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 ml-auto">
+          <div class="text-right bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            <div id="witaClockText" class="text-[11px] sm:text-xs font-bold text-slate-800">YYYY/MM/DD HH:mm:ss WITA</div>
+            <div id="jamKetentuanText" class="text-[10px] sm:text-[11px] text-slate-500">Masuk: 07:30:00 | Batas: 07:45:00 WITA</div>
+          </div>
+          <button type="button" onclick="refreshAllData()" title="Muat ulang data"
+            class="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 shrink-0">
+            ↻
+          </button>
+        </div>
+      </header>
+
+      <!-- Global Banner -->
+      <div id="globalBanner" class="hidden no-print rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3">
+        <span id="globalBannerText"></span>
+        <button type="button" onclick="hideGlobalBanner()" class="text-xs font-bold underline shrink-0">Tutup</button>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: DASHBOARD                                                  -->
+      <!-- ================================================================= -->
+      <section id="tab-dashboard" class="tab-panel space-y-5">
+        <div class="no-print flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 p-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="dashDateInput" class="text-xs font-bold text-slate-700">Tanggal (YYYY/MM/DD):</label>
+            <input id="dashDateInput" type="text" placeholder="2026/12/11"
+              class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 w-32 focus:border-[#0066AE] focus:outline-none" />
+            <button type="button" onclick="loadDashboard()"
+              class="rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white text-xs font-semibold px-4 py-1.5">
+              Terapkan
+            </button>
+          </div>
+          <span id="radiusBadge" class="rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600">
+            Radius Lokasi: Nonaktif
+          </span>
+        </div>
+
+        <!-- 6 Kartu Ringkasan -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold uppercase text-slate-500">Total Pegawai</p>
+            <p id="statTotalPegawai" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+            <p id="statWajibNonWajib" class="text-[11px] text-slate-500 mt-1">Wajib: 0 • Non-Wajib: 0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold uppercase text-emerald-700">Hadir Hari Ini</p>
+            <p id="statHadir" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+            <p id="statTepatTelat" class="text-[11px] text-slate-500 mt-1">Tepat: 0 • Telat: 0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold uppercase text-amber-700">Sakit</p>
+            <p id="statSakit" class="text-2xl font-extrabold text-amber-700 mt-1">0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Keterangan sakit</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold uppercase text-blue-700">Izin</p>
+            <p id="statIzin" class="text-2xl font-extrabold text-blue-700 mt-1">0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Izin / dinas / cuti</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold uppercase text-rose-700">Tanpa Keterangan</p>
+            <p id="statTanpaKet" class="text-2xl font-extrabold text-rose-700 mt-1">0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Alpha / tanpa ket.</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold uppercase text-[#0066AE]">Total Terscan</p>
+            <p id="statTotalTerscan" class="text-2xl font-extrabold text-[#0066AE] mt-1">0</p>
+            <p id="statLemburHariIni" class="text-[11px] text-slate-500 mt-1">Lembur hari ini: 0</p>
+          </div>
+        </div>
+
+        <!-- Rekapitulasi per Bagian -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Rekapitulasi Pegawai & Absensi per Bagian</h3>
+          <div id="breakdownBagianGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
+        </div>
+
+        <!-- Rekap Scan per Petugas -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Rekap Scan Absensi per Akun Petugas (Hari Ini)</h3>
+          <div id="petugasGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: SCAN ABSENSI (RESPONSIF HP + NOTICE 2X SCAN + SOUND BEEP)   -->
+      <!-- ================================================================= -->
+      <section id="tab-scan" class="tab-panel hidden space-y-4">
+        <div id="duplicateScanNotice" class="hidden rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 shadow-sm">
+          <div class="flex items-start justify-between gap-3">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex items-center gap-2 font-extrabold text-sm text-amber-900">
+                <span>⚠️</span>
+                <span id="dupNoticeTitle">Notice: Terdeteksi Scan Ganda (2x Scan)</span>
+              </div>
+              <p id="dupNoticeMessage" class="text-xs sm:text-sm font-medium text-amber-900"></p>
+              <div id="dupNoticeDetails" class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-amber-800 pt-1"></div>
+            </div>
+            <button type="button" onclick="hideDuplicateNotice()"
+              class="rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-xs font-bold px-3 py-1.5 shrink-0">
+              Tutup
+            </button>
+          </div>
+        </div>
+
+        <div id="scanFeedbackBox" class="hidden rounded-2xl border px-4 py-3 text-xs sm:text-sm font-semibold"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Kamera QR Scanner -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-slate-900">Kamera Scan QR / Barcode</h3>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleSoundBeep()" id="soundBeepBtn"
+                  class="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+                  🔊 Beep: ON
+                </button>
+                <button type="button" onclick="startQrCamera('absensi')"
+                  class="rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5">
+                  Aktifkan Kamera
+                </button>
+                <button type="button" onclick="stopQrCamera()"
+                  class="rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-3 py-1.5">
+                  Matikan
+                </button>
+              </div>
+            </div>
+            <div id="qrReaderAbsensi" class="w-full min-h-[240px] rounded-xl overflow-hidden bg-slate-900 flex items-center justify-center text-xs text-slate-400 p-3 text-center">
+              Kamera belum aktif. Klik "Aktifkan Kamera" dan izinkan akses kamera browser.
+            </div>
+            <p id="cameraStatusText" class="text-[11px] text-slate-500">Status kamera: Siap digunakan.</p>
+          </div>
+
+          <!-- Input Manual / Scanner USB -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Input NIP / Barcode Lama / JSON</h3>
+            <p class="text-xs text-slate-500">
+              Mendukung NIP langsung, QR cetak baru, maupun format JSON QR lama (<code>{"nip":"..."}</code>).
+            </p>
+            <form onsubmit="handleManualScanSubmit(event, 'absensi')" class="space-y-3">
+              <input id="manualScanInput" type="text" required placeholder="Scan atau ketik NIP / isi barcode..."
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0066AE] focus:outline-none" />
+              <button type="submit"
+                class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 text-sm">
+                Catat Kehadiran Scan
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Daftar Pegawai Terscan Hari Ini -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Daftar Pegawai Terscan Hari Ini</h3>
+            <span id="scanCountBadge" class="rounded-full bg-blue-50 text-[#0066AE] border border-blue-200 px-3 py-1 text-xs font-bold">
+              0 Terscan
+            </span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                  <th class="py-2.5 px-3">Waktu</th>
+                  <th class="py-2.5 px-3">NIP</th>
+                  <th class="py-2.5 px-3">Nama Pegawai</th>
+                  <th class="py-2.5 px-3">Bagian</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3">Petugas</th>
+                </tr>
+              </thead>
+              <tbody id="todayScanTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: ABSEN LEMBUR                                               -->
+      <!-- ================================================================= -->
+      <section id="tab-lembur" class="tab-panel hidden space-y-4">
+        <div id="duplicateOvertimeNotice" class="hidden rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 shadow-sm">
+          <div class="flex items-start justify-between gap-3">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex items-center gap-2 font-extrabold text-sm text-amber-900">
+                <span>⚠️</span>
+                <span id="dupOtTitle">Notice: Terdeteksi Scan Lembur Ganda (2x Scan)</span>
+              </div>
+              <p id="dupOtMessage" class="text-xs sm:text-sm font-medium text-amber-900"></p>
+              <div id="dupOtDetails" class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-amber-800 pt-1"></div>
+            </div>
+            <button type="button" onclick="hideDuplicateOvertimeNotice()"
+              class="rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-xs font-bold px-3 py-1.5 shrink-0">
+              Tutup
+            </button>
+          </div>
+        </div>
+
+        <div id="overtimeFeedbackBox" class="hidden rounded-2xl border px-4 py-3 text-xs sm:text-sm font-semibold"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-slate-900">Kamera Scan Lembur</h3>
+              <div class="flex gap-2">
+                <button type="button" onclick="startQrCamera('lembur')"
+                  class="rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5">
+                  Aktifkan Kamera
+                </button>
+                <button type="button" onclick="stopQrCamera()"
+                  class="rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-3 py-1.5">
+                  Matikan
+                </button>
+              </div>
+            </div>
+            <div id="qrReaderLembur" class="w-full min-h-[220px] rounded-xl overflow-hidden bg-slate-900 flex items-center justify-center text-xs text-slate-400 p-3 text-center">
+              Kamera lembur belum aktif.
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Catat Lembur Manual / Barcode</h3>
+            <form onsubmit="handleManualScanSubmit(event, 'lembur')" class="space-y-3">
+              <input id="manualOvertimeInput" type="text" required placeholder="Scan atau ketik NIP / barcode..."
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0066AE] focus:outline-none" />
+              <input id="overtimeNoteInput" type="text" placeholder="Keterangan lembur (opsional)"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0066AE] focus:outline-none" />
+              <button type="submit"
+                class="w-full rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white font-semibold py-2.5 text-sm">
+                Simpan Scan Lembur
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 overflow-x-auto">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Daftar Lembur Hari Ini</h3>
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                <th class="py-2.5 px-3">Waktu</th>
+                <th class="py-2.5 px-3">NIP</th>
+                <th class="py-2.5 px-3">Nama Pegawai</th>
+                <th class="py-2.5 px-3">Bagian</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3">Petugas</th>
+              </tr>
+            </thead>
+            <tbody id="todayOvertimeTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 4: GRAFIK KEHADIRAN ASN                                       -->
+      <!-- ================================================================= -->
+      <section id="tab-grafik" class="tab-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-4">Ringkasan Komposisi Kehadiran per Bagian</h3>
+          <div id="grafikBagianList" class="space-y-4"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 5: DATA PEGAWAI                                               -->
+      <!-- ================================================================= -->
+      <section id="tab-pegawai" class="tab-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Tambah / Perbarui Data Pegawai</h3>
+          <form onsubmit="handleSaveEmployee(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <input id="empNip" type="text" required placeholder="NIP"
+              class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input id="empNama" type="text" required placeholder="Nama Lengkap"
+              class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input id="empJabatan" type="text" placeholder="Jabatan"
+              class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <select id="empBagian" class="rounded-xl border border-slate-300 px-3 py-2 text-xs">
+              <option value="Bagian Tata Usaha">Bagian Tata Usaha</option>
+              <option value="Bagian Rumah Tangga">Bagian Rumah Tangga</option>
+              <option value="Bagian Keuangan">Bagian Keuangan</option>
+              <option value="None">None</option>
+            </select>
+            <div class="flex gap-2">
+              <select id="empStatusApel" class="flex-1 min-w-0 rounded-xl border border-slate-300 px-2.5 py-2 text-xs">
+                <option value="Wajib Apel">Wajib Apel</option>
+                <option value="Tidak Wajib Apel">Tidak Wajib Apel</option>
+              </select>
+              <button type="submit" class="rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white text-xs font-semibold px-4 py-2 shrink-0">
+                Simpan
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Daftar Pegawai Aktif</h3>
+            <input id="empSearchInput" type="text" oninput="renderEmployeesTable()" placeholder="Cari nama / NIP / bagian..."
+              class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs w-full sm:w-64" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                  <th class="py-2.5 px-3">NIP</th>
+                  <th class="py-2.5 px-3">Nama Lengkap</th>
+                  <th class="py-2.5 px-3">Jabatan</th>
+                  <th class="py-2.5 px-3">Bagian</th>
+                  <th class="py-2.5 px-3">Status Apel</th>
+                  <th class="py-2.5 px-3">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="employeesTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 6: ABSEN MANUAL                                               -->
+      <!-- ================================================================= -->
+      <section id="tab-manual" class="tab-panel hidden">
+        <div class="max-w-xl bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <h3 class="text-sm font-extrabold text-slate-900">Input Absen Manual / Keterangan</h3>
+          <form onsubmit="handleManualAttendanceSubmit(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Pegawai</label>
+              <select id="manualEmpSelect" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal (YYYY/MM/DD)</label>
+                <input id="manualDateInput" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Status Kehadiran</label>
+                <select id="manualStatusSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                  <option value="Hadir">Hadir</option>
+                  <option value="Hadir (Terlambat)">Hadir (Terlambat)</option>
+                  <option value="Sakit">Sakit</option>
+                  <option value="Izin">Izin</option>
+                  <option value="Tanpa Keterangan">Tanpa Keterangan</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan</label>
+              <input id="manualKetInput" type="text" placeholder="Catatan / surat tugas / keterangan..."
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            </div>
+            <button type="submit" class="rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white text-xs font-semibold px-5 py-2.5">
+              Simpan Absen Manual
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 7: CETAK KARTU QR                                               -->
+      <!-- ================================================================= -->
+      <section id="tab-kartu" class="tab-panel hidden space-y-4">
+        <div class="no-print flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 p-4">
+          <select id="qrBagianFilter" onchange="renderQrCards()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold">
+            <option value="ALL">Semua Bagian</option>
+            <option value="Bagian Tata Usaha">Bagian Tata Usaha</option>
+            <option value="Bagian Rumah Tangga">Bagian Rumah Tangga</option>
+            <option value="Bagian Keuangan">Bagian Keuangan</option>
+            <option value="None">None</option>
+          </select>
+          <button type="button" onclick="window.print()" class="rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white text-xs font-semibold px-4 py-2">
+            Cetak Kartu QR
+          </button>
+        </div>
+
+        <div id="qrCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 8: LAPORAN REKAP                                              -->
+      <!-- ================================================================= -->
+      <section id="tab-rekap" class="tab-panel hidden space-y-4">
+        <div class="no-print bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-end gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Jenis Rekap</label>
+            <select id="repJenis" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs">
+              <option value="BIASA">Absensi Apel</option>
+              <option value="LEMBUR">Absen Lembur</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Mulai</label>
+            <input id="repStartDate" type="text" placeholder="2026/12/01" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs w-32" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Akhir</label>
+            <input id="repEndDate" type="text" placeholder="2026/12/31" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs w-32" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Bagian</label>
+            <select id="repBagian" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs">
+              <option value="ALL">Semua Bagian</option>
+              <option value="Bagian Tata Usaha">Bagian Tata Usaha</option>
+              <option value="Bagian Rumah Tangga">Bagian Rumah Tangga</option>
+              <option value="Bagian Keuangan">Bagian Keuangan</option>
+              <option value="None">None</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Status Apel</label>
+            <select id="repStatusApel" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs">
+              <option value="ALL">Semua</option>
+              <option value="Wajib Apel">Wajib Apel</option>
+              <option value="Tidak Wajib Apel">Tidak Wajib Apel</option>
+            </select>
+          </div>
+          <button type="button" onclick="loadReportData()" class="rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white text-xs font-semibold px-4 py-2">
+            Tampilkan Rekap
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                <th class="py-2.5 px-3">Tanggal</th>
+                <th class="py-2.5 px-3">Jam</th>
+                <th class="py-2.5 px-3">NIP</th>
+                <th class="py-2.5 px-3">Nama</th>
+                <th class="py-2.5 px-3">Bagian</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3">Petugas</th>
+              </tr>
+            </thead>
+            <tbody id="reportTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 9: PENGATURAN (JAM APEL, RADIUS GPS & GANTI PASSWORD)         -->
+      <!-- ================================================================= -->
+      <section id="tab-pengaturan" class="tab-panel hidden space-y-5">
+        <div class="max-w-xl bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <h3 class="text-sm font-extrabold text-slate-900">Pengaturan Jam Apel & Radius Lokasi</h3>
+          <form onsubmit="handleSaveSettings(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Masuk (HH:mm:ss)</label>
+                <input id="setJamMasuk" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Batas Terlambat (HH:mm:ss)</label>
+                <input id="setBatasTelat" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <input id="setRadiusAktif" type="checkbox" class="rounded border-slate-300" />
+              <label for="setRadiusAktif" class="text-xs font-semibold text-slate-700">Aktifkan Validasi Radius GPS</label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Latitude Kantor</label>
+                <input id="setLatKantor" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Longitude Kantor</label>
+                <input id="setLngKantor" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Radius (Meter)</label>
+                <input id="setRadiusMeter" type="number" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <button type="submit" class="rounded-xl bg-[#0066AE] hover:bg-blue-800 text-white text-xs font-semibold px-5 py-2.5">
+              Simpan Pengaturan
+            </button>
+          </form>
+        </div>
+
+        <!-- Ganti Password Akun -->
+        <div class="max-w-xl bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <h3 class="text-sm font-extrabold text-slate-900">Ganti Password Akun</h3>
+          <form onsubmit="handleChangePassword(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Username Akun</label>
+              <input id="cpUsername" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Password Lama</label>
+                <input id="cpOldPass" type="password" required placeholder="••••••••"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
+                <input id="cpNewPass" type="password" required placeholder="Minimal 4 karakter"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <button type="submit" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-5 py-2.5">
+              Perbarui Password
+            </button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT FRONTEND                                                    -->
+  <!-- ===================================================================== -->
+  <script>
+    // GANTI DENGAN URL WEB APP /exec DARI DEPLOYMENT BARU ANDA
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwbXnGmr6uh-CIbvlzPsogLS6t1-sp4eJTACK0e5o4hucMaUscczA-StPCQ_ZeNohiO/exec';
+    const TZ_WITA = 'Asia/Makassar';
+
+    const appState = {
+      user: null,
+      tanggal: getWitaDateStr(),
+      employees: [],
+      todayAttendance: [],
+      todayOvertime: [],
+      breakdownBagian: {},
+      scanByPetugas: {},
+      settings: {
+        jamMasuk: '07:30:00',
+        batasTelat: '07:45:00',
+        radiusAktif: 'false',
+        latKantor: '-10.1632',
+        lngKantor: '123.6015',
+        radiusMeter: '150'
+      },
+      summary: {}
+    };
+
+    let html5QrCode = null;
+    let activeQrMode = 'absensi';
+    let lastScannedCode = '';
+    let lastScannedAt = 0;
+    let soundBeepEnabled = true;
+
+    function playBeep(type = 'success') {
+      if (!soundBeepEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = type === 'success' ? 'sine' : 'triangle';
+        osc.frequency.value = type === 'success' ? 880 : 340;
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + (type === 'success' ? 0.14 : 0.28));
+      } catch (_) {}
+    }
+
+    function toggleSoundBeep() {
+      soundBeepEnabled = !soundBeepEnabled;
+      const btn = document.getElementById('soundBeepBtn');
+      if (btn) {
+        btn.textContent = soundBeepEnabled ? '🔊 Beep: ON' : '🔇 Beep: OFF';
+      }
+    }
+
+    function openMobileMenu() {
+      document.getElementById('sidebarDrawer')?.classList.remove('-translate-x-full');
+      document.getElementById('mobileDrawerBackdrop')?.classList.remove('hidden');
+    }
+
+    function closeMobileMenu() {
+      document.getElementById('sidebarDrawer')?.classList.add('-translate-x-full');
+      document.getElementById('mobileDrawerBackdrop')?.classList.add('hidden');
+    }
+
+    function getWitaDateStr(dateObj = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: TZ_WITA,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(dateObj);
+      const y = parts.find(p => p.type === 'year')?.value || '2026';
+      const m = parts.find(p => p.type === 'month')?.value || '01';
+      const d = parts.find(p => p.type === 'day')?.value || '01';
+      return `${y}/${m}/${d}`;
+    }
+
+    function getWitaTimeStr(dateObj = new Date()) {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: TZ_WITA,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).format(dateObj);
+    }
+
+    function updateWitaClock() {
+      const now = new Date();
+      const el = document.getElementById('witaClockText');
+      if (el) {
+        el.textContent = `${getWitaDateStr(now)} ${getWitaTimeStr(now)} WITA`;
+      }
+    }
+
+    setInterval(updateWitaClock, 1000);
+    updateWitaClock();
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showGlobalBanner(msg, type = 'info') {
+      const el = document.getElementById('globalBanner');
+      const txt = document.getElementById('globalBannerText');
+      if (!el || !txt) return;
+      el.className = 'no-print rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ' +
+        (type === 'error'
+          ? 'bg-rose-50 border-rose-200 text-rose-800'
+          : type === 'success'
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            : 'bg-blue-50 border-blue-200 text-blue-800');
+      txt.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideGlobalBanner() {
+      document.getElementById('globalBanner')?.classList.add('hidden');
+    }
+
+    async function callApi(action, data = {}) {
+      if (!GAS_API_URL || GAS_API_URL.indexOf('TEMPEL_URL_') === 0) {
+        throw new Error('GAS_API_URL belum diisi dengan URL Web App /exec baru Anda.');
+      }
+      const payload = {
+        action: action,
+        actorUser: appState.user?.username || '',
+        petugasScan: appState.user?.username || 'admin',
+        ...data
+      };
+
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (_) {
+        throw new Error('Respons API bukan JSON valid: ' + text.slice(0, 140));
+      }
+    }
+
+    function getCurrentLocationCoords() {
+      return new Promise(resolve => {
+        if (!navigator.geolocation) {
+          resolve({ lat: '', lng: '' });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve({ lat: '', lng: '' }),
+          { enableHighAccuracy: true, timeout: 5000, maximumAge: 10000 }
+        );
+      });
+    }
+
+    // =====================================================================
+    // AUTENTIKASI & GANTI PASSWORD
+    // =====================================================================
+    function toggleRecoveryBox() {
+      document.getElementById('recoveryBox')?.classList.toggle('hidden');
+    }
+
+    async function handleRecoverPassword() {
+      const u = document.getElementById('recoveryUsername').value.trim();
+      const out = document.getElementById('recoveryResult');
+      if (!u) return;
+      out.textContent = 'Mengecek...';
+      try {
+        const r = await callApi('recoverPassword', { username: u });
+        out.textContent = r.message || (r.success ? `Password: ${r.password}` : 'Tidak ditemukan');
+      } catch (err) {
+        out.textContent = err.message;
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('loginUsername').value.trim();
+      const p = document.getElementById('loginPassword').value.trim();
+      const errBox = document.getElementById('loginError');
+      const btn = document.getElementById('loginBtn');
+
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Memproses...';
+
+      try {
+        const r = await callApi('login', { username: u, password: p });
+        if (!r.success) {
+          errBox.textContent = r.message || 'Login gagal.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        appState.user = r.user || { username: u, nama: u, role: 'admin' };
+        sessionStorage.setItem('absensi_user_v2', JSON.stringify(appState.user));
+        enterApp();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk Sistem';
+      }
+    }
+
+    function handleLogout() {
+      stopQrCamera();
+      closeMobileMenu();
+      appState.user = null;
+      sessionStorage.removeItem('absensi_user_v2');
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function enterApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('sidebarUserInfo').textContent =
+        `${appState.user.username} • ${appState.user.nama}`;
+      document.getElementById('cpUsername').value = appState.user.username || '';
+      document.getElementById('dashDateInput').value = getWitaDateStr();
+      document.getElementById('manualDateInput').value = getWitaDateStr();
+      refreshAllData();
+    }
+
+    async function handleChangePassword(e) {
+      e.preventDefault();
+      const username = document.getElementById('cpUsername').value.trim();
+      const oldPassword = document.getElementById('cpOldPass').value.trim();
+      const newPassword = document.getElementById('cpNewPass').value.trim();
+
+      try {
+        const r = await callApi('changePassword', { username, oldPassword, newPassword });
+        showGlobalBanner(r.message || 'Password diperbarui.', r.success ? 'success' : 'error');
+        if (r.success) {
+          document.getElementById('cpOldPass').value = '';
+          document.getElementById('cpNewPass').value = '';
+        }
+      } catch (err) {
+        showGlobalBanner(err.message, 'error');
+      }
+    }
+
+    // =====================================================================
+    // NAVIGASI TAB
+    // =====================================================================
+    const TAB_META = {
+      'tab-dashboard': ['Dashboard', 'Rekapitulasi kehadiran apel pagi & scan real-time'],
+      'tab-scan': ['Scan Absensi', 'Pemindaian QR/Barcode pegawai & daftar terscan hari ini'],
+      'tab-lembur': ['Absen Lembur', 'Pencatatan kehadiran lembur pegawai'],
+      'tab-grafik': ['Grafik Kehadiran ASN', 'Distribusi kehadiran per bagian'],
+      'tab-pegawai': ['Data Pegawai', 'Kelola data pegawai aktif dan arsip'],
+      'tab-manual': ['Absen Manual', 'Input status kehadiran atau keterangan manual'],
+      'tab-kartu': ['Cetak Kartu QR', 'Kartu QR pegawai siap cetak'],
+      'tab-rekap': ['Laporan Rekap', 'Pencarian rekap absensi dan lembur'],
+      'tab-pengaturan': ['Pengaturan', 'Jam apel, radius GPS, dan ganti password']
+    };
+
+    function switchTab(tabId) {
+      closeMobileMenu();
+      if (tabId !== 'tab-scan' && tabId !== 'tab-lembur') {
+        stopQrCamera();
+      }
+
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(tabId)?.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.getAttribute('data-tab') === tabId;
+        btn.className = 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium transition ' +
+          (active ? 'bg-[#0066AE] text-white' : 'text-slate-300 hover:bg-slate-800');
+      });
+
+      const meta = TAB_META[tabId] || ['Sistem Absensi', ''];
+      document.getElementById('pageTitle').textContent = meta[0];
+      document.getElementById('pageSubtitle').textContent = meta[1];
+
+      if (tabId === 'tab-kartu') {
+        renderQrCards();
+      } else if (tabId === 'tab-grafik') {
+        renderGrafikBagian();
+      } else if (tabId === 'tab-manual') {
+        populateManualEmployeeSelect();
+      }
+    }
+
+    // =====================================================================
+    // MUAT DATA DASHBOARD & RENDER
+    // =====================================================================
+    async function refreshAllData() {
+      await loadDashboard();
+    }
+
+    async function loadDashboard() {
+      const tanggalInput = document.getElementById('dashDateInput')?.value.trim() || getWitaDateStr();
+      appState.tanggal = tanggalInput;
+
+      try {
+        const r = await callApi('getDashboardData', { tanggal: tanggalInput });
+        if (!r.success) {
+          showGlobalBanner(r.message || 'Gagal memuat data dashboard.', 'error');
+          return;
+        }
+
+        appState.tanggal = r.tanggal || tanggalInput;
+        appState.employees = r.employees || [];
+        appState.todayAttendance = r.todayAttendance || [];
+        appState.todayOvertime = r.todayOvertime || [];
+        appState.breakdownBagian = r.breakdownBagian || {};
+        appState.scanByPetugas = r.scanByPetugas || {};
+        appState.settings = { ...appState.settings, ...(r.settings || {}) };
+        appState.summary = r.summary || {};
+
+        document.getElementById('dashDateInput').value = appState.tanggal;
+        document.getElementById('jamKetentuanText').textContent =
+          `Masuk: ${appState.settings.jamMasuk} | Batas: ${appState.settings.batasTelat} WITA`;
+
+        const radAktif = String(appState.settings.radiusAktif).toLowerCase() === 'true';
+        const badge = document.getElementById('radiusBadge');
+        if (badge) {
+          badge.textContent = radAktif
+            ? `Radius Lokasi: Aktif (${appState.settings.radiusMeter} m)`
+            : 'Radius Lokasi: Nonaktif';
+        }
+
+        renderDashboardStats();
+        renderBreakdownBagian();
+        renderPetugasGrid();
+        renderTodayScanTables();
+        renderEmployeesTable();
+        populateManualEmployeeSelect();
+        fillSettingsForm();
+
+        if (!document.getElementById('tab-kartu')?.classList.contains('hidden')) {
+          renderQrCards();
+        }
+        if (!document.getElementById('tab-grafik')?.classList.contains('hidden')) {
+          renderGrafikBagian();
+        }
+      } catch (err) {
+        showGlobalBanner(err.message, 'error');
+      }
+    }
+
+    function renderDashboardStats() {
+      const s = appState.summary || {};
+      document.getElementById('statTotalPegawai').textContent = s.totalPegawai ?? appState.employees.length;
+      document.getElementById('statWajibNonWajib').textContent =
+        `Wajib: ${s.totalWajibApel ?? 0} • Non-Wajib: ${s.totalTidakWajibApel ?? 0}`;
+      document.getElementById('statHadir').textContent = s.totalHadir ?? 0;
+      document.getElementById('statTepatTelat').textContent =
+        `Tepat: ${s.hadirTepatWaktu ?? 0} • Telat: ${s.hadirTerlambat ?? 0}`;
+      document.getElementById('statSakit').textContent = s.sakit ?? 0;
+      document.getElementById('statIzin').textContent = s.izin ?? 0;
+      document.getElementById('statTanpaKet').textContent = s.tanpaKeterangan ?? 0;
+      document.getElementById('statTotalTerscan').textContent = s.totalTerscanHariIni ?? 0;
+      document.getElementById('statLemburHariIni').textContent =
+        `Lembur hari ini: ${s.totalLemburHariIni ?? 0}`;
+    }
+
+    function renderBreakdownBagian() {
+      const grid = document.getElementById('breakdownBagianGrid');
+      if (!grid) return;
+      const order = ['Bagian Tata Usaha', 'Bagian Rumah Tangga', 'Bagian Keuangan', 'None'];
+      const bMap = appState.breakdownBagian || {};
+
+      grid.innerHTML = order.map(sec => {
+        const b = bMap[sec] || {
+          totalPegawai: 0, wajibApel: 0, tidakWajibApel: 0,
+          totalHadir: 0, hadirTepatWaktu: 0, hadirTerlambat: 0,
+          sakit: 0, izin: 0, tanpaKeterangan: 0, belumAbsen: 0
+        };
+        return `
+          <div class="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h4 class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(sec)}</h4>
+                <p class="text-[11px] text-slate-500">Wajib: ${b.wajibApel} • Non-Wajib: ${b.tidakWajibApel}</p>
+              </div>
+              <span class="rounded-lg bg-blue-100 text-[#0066AE] text-xs font-bold px-2.5 py-1 shrink-0">${b.totalPegawai} Org</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5">
+                <div class="text-[10px] font-bold text-emerald-700">Hadir</div>
+                <div class="text-base font-extrabold text-emerald-800">${b.totalHadir}</div>
+                <div class="text-[10px] text-emerald-700">(${b.hadirTepatWaktu} tepat / ${b.hadirTerlambat} telat)</div>
+              </div>
+              <div class="rounded-lg bg-rose-50 border border-rose-200 p-2.5">
+                <div class="text-[10px] font-bold text-rose-700">Tanpa Ket.</div>
+                <div class="text-base font-extrabold text-rose-800">${b.tanpaKeterangan}</div>
+                <div class="text-[10px] text-rose-700">Belum absen: ${b.belumAbsen}</div>
+              </div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-600 pt-1 border-t border-slate-200">
+              <span>Sakit: <strong>${b.sakit}</strong></span>
+              <span>Izin: <strong>${b.izin}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPetugasGrid() {
+      const grid = document.getElementById('petugasGrid');
+      if (!grid) return;
+      const defaultPetugas = [
+        { label: 'RJ GUB', handle: '@RJ GUB', key: 'rjgub' },
+        { label: 'Petugas Scan 2', handle: '@RJ WAGUB', key: 'rjwagub' },
+        { label: 'Petugas Scan 3', handle: '@RJ SEKDA', key: 'rjsekda' },
+        { label: 'Petugas Scan 4', handle: '@VIP BANDARA', key: 'vipbandara' },
+        { label: 'Petugas Scan 5', handle: '@scan5', key: 'scan5' },
+        { label: 'Petugas Scan 6', handle: '@scan6', key: 'scan6' }
+      ];
+
+      const countsNorm = {};
+      Object.entries(appState.scanByPetugas || {}).forEach(([k, v]) => {
+        const nk = String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        countsNorm[nk] = (countsNorm[nk] || 0) + Number(v || 0);
+      });
+
+      const knownKeys = new Set(defaultPetugas.map(p => p.key));
+      const extraCards = Object.entries(appState.scanByPetugas || {})
+        .filter(([k]) => !knownKeys.has(String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '')))
+        .map(([k, v]) => ({
+          label: k,
+          handle: '@' + k,
+          count: Number(v || 0)
+        }));
+
+      const cards = [
+        ...defaultPetugas.map(p => ({ ...p, count: countsNorm[p.key] || 0 })),
+        ...extraCards
+      ];
+
+      grid.innerHTML = cards.map(c => `
+        <div class="rounded-xl border border-slate-200 p-3 bg-white">
+          <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(c.label)}</div>
+          <div class="text-[11px] text-slate-400 truncate">${escapeHtml(c.handle)}</div>
+          <div class="mt-2 text-xs font-extrabold text-[#0066AE]">${c.count} <span class="font-normal text-slate-500">scan</span></div>
+        </div>
+      `).join('');
+    }
+
+    function renderTodayScanTables() {
+      const list = appState.todayAttendance || [];
+      const badge = document.getElementById('scanCountBadge');
+      if (badge) badge.textContent = `${list.length} Terscan`;
+
+      const tbody = document.getElementById('todayScanTableBody');
+      if (tbody) {
+        if (!list.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data scan hari ini.</td></tr>`;
+        } else {
+          tbody.innerHTML = [...list].reverse().map(r => `
+            <tr>
+              <td class="py-2.5 px-3 font-mono">${escapeHtml(r.jamScan || '-')}</td>
+              <td class="py-2.5 px-3 font-mono">${escapeHtml(r.nip || '-')}</td>
+              <td class="py-2.5 px-3 font-semibold text-slate-800">${escapeHtml(r.nama || '-')}</td>
+              <td class="py-2.5 px-3">${escapeHtml(r.bagian || '-')}</td>
+              <td class="py-2.5 px-3"><span class="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 font-semibold">${escapeHtml(r.status || 'Hadir')}</span></td>
+              <td class="py-2.5 px-3">${escapeHtml(r.petugasScan || 'admin')}</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      const otList = appState.todayOvertime || [];
+      const otBody = document.getElementById('todayOvertimeTableBody');
+      if (otBody) {
+        if (!otList.length) {
+          otBody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data lembur hari ini.</td></tr>`;
+        } else {
+          otBody.innerHTML = [...otList].reverse().map(r => `
+            <tr>
+              <td class="py-2.5 px-3 font-mono">${escapeHtml(r.jamScan || '-')}</td>
+              <td class="py-2.5 px-3 font-mono">${escapeHtml(r.nip || '-')}</td>
+              <td class="py-2.5 px-3 font-semibold text-slate-800">${escapeHtml(r.nama || '-')}</td>
+              <td class="py-2.5 px-3">${escapeHtml(r.bagian || '-')}</td>
+              <td class="py-2.5 px-3"><span class="rounded-full bg-blue-50 text-[#0066AE] border border-blue-200 px-2.5 py-0.5 font-semibold">${escapeHtml(r.status || 'Hadir Lembur')}</span></td>
+              <td class="py-2.5 px-3">${escapeHtml(r.petugasScan || 'admin')}</td>
+            </tr>
+          `).join('');
+        }
+      }
+    }
+
+    function renderGrafikBagian() {
+      const container = document.getElementById('grafikBagianList');
+      if (!container) return;
+      const bMap = appState.breakdownBagian || {};
+      const secs = Object.keys(bMap);
+      container.innerHTML = secs.map(sec => {
+        const b = bMap[sec];
+        const total = Math.max(1, b.totalPegawai || 1);
+        const pctHadir = Math.round(((b.totalHadir || 0) / total) * 100);
+        return `
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs font-bold">
+              <span>${escapeHtml(sec)}</span>
+              <span>${b.totalHadir || 0} / ${b.totalPegawai || 0} Hadir (${pctHadir}%)</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full bg-[#0066AE]" style="width: ${pctHadir}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =====================================================================
+    // NOTICE PANEL 2X SCAN & PROSES SCAN
+    // =====================================================================
+    function showDuplicateNotice(res) {
+      const panel = document.getElementById('duplicateScanNotice');
+      if (!panel) return;
+      const n = res.notice || {};
+      const emp = res.employee || {};
+      const rec = res.record || {};
+
+      document.getElementById('dupNoticeTitle').textContent =
+        n.title || 'Notice: Terdeteksi Scan Ganda (2x Scan)';
+      document.getElementById('dupNoticeMessage').textContent =
+        n.message || res.message || 'Pegawai sudah tercatat scan sebelumnya.';
+      document.getElementById('dupNoticeDetails').innerHTML = `
+        <span><strong>Nama:</strong> ${escapeHtml(n.nama || emp.nama || '-')}</span>
+        <span><strong>NIP:</strong> ${escapeHtml(n.nip || emp.nip || '-')}</span>
+        <span><strong>Bagian:</strong> ${escapeHtml(n.bagian || emp.bagian || '-')}</span>
+        <span><strong>Scan Pertama:</strong> ${escapeHtml(n.jamPertama || rec.jamScan || '-')} WITA</span>
+        <span><strong>Status:</strong> ${escapeHtml(n.status || rec.status || '-')}</span>
+      `;
+      panel.classList.remove('hidden');
+    }
+
+    function hideDuplicateNotice() {
+      document.getElementById('duplicateScanNotice')?.classList.add('hidden');
+    }
+
+    function showDuplicateOvertimeNotice(res) {
+      const panel = document.getElementById('duplicateOvertimeNotice');
+      if (!panel) return;
+      const n = res.notice || {};
+      const emp = res.employee || {};
+      const rec = res.record || {};
+
+      document.getElementById('dupOtTitle').textContent =
+        n.title || 'Notice: Terdeteksi Scan Lembur Ganda (2x Scan)';
+      document.getElementById('dupOtMessage').textContent =
+        n.message || res.message || 'Pegawai sudah tercatat scan lembur sebelumnya.';
+      document.getElementById('dupOtDetails').innerHTML = `
+        <span><strong>Nama:</strong> ${escapeHtml(n.nama || emp.nama || '-')}</span>
+        <span><strong>NIP:</strong> ${escapeHtml(n.nip || emp.nip || '-')}</span>
+        <span><strong>Bagian:</strong> ${escapeHtml(n.bagian || emp.bagian || '-')}</span>
+        <span><strong>Lembur Pertama:</strong> ${escapeHtml(n.jamPertama || rec.jamScan || '-')} WITA</span>
+      `;
+      panel.classList.remove('hidden');
+    }
+
+    function hideDuplicateOvertimeNotice() {
+      document.getElementById('duplicateOvertimeNotice')?.classList.add('hidden');
+    }
+
+    function setScanFeedback(boxId, text, type = 'info') {
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      box.className = 'rounded-2xl border px-4 py-3 text-xs sm:text-sm font-semibold ' +
+        (type === 'success'
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          : type === 'warning'
+            ? 'bg-amber-50 border-amber-300 text-amber-900'
+            : 'bg-rose-50 border-rose-200 text-rose-800');
+      box.textContent = text;
+      box.classList.remove('hidden');
+    }
+
+    async function processScanCode(rawCode, mode = 'absensi') {
+      const code = String(rawCode || '').trim();
+      if (!code) return;
+
+      const nowMs = Date.now();
+      if (code === lastScannedCode && nowMs - lastScannedAt < 2000) {
+        return;
+      }
+      lastScannedCode = code;
+      lastScannedAt = nowMs;
+
+      if (mode === 'lembur') {
+        hideDuplicateOvertimeNotice();
+      } else {
+        hideDuplicateNotice();
+      }
+
+      const coords = await getCurrentLocationCoords();
+      const action = mode === 'lembur' ? 'recordOvertimeScan' : 'recordScan';
+      const note = mode === 'lembur' ? (document.getElementById('overtimeNoteInput')?.value || '') : '';
+      const fbId = mode === 'lembur' ? 'overtimeFeedbackBox' : 'scanFeedbackBox';
+
+      try {
+        const r = await callApi(action, {
+          barcode: code,
+          keterangan: note,
+          lat: coords.lat,
+          lng: coords.lng
+        });
+
+        if (r.code === 'DUPLICATE') {
+          playBeep('warning');
+          if (mode === 'lembur') {
+            showDuplicateOvertimeNotice(r);
+          } else {
+            showDuplicateNotice(r);
+          }
+          setScanFeedback(fbId, r.message || 'Scan ganda terdeteksi.', 'warning');
+          return;
+        }
+
+        if (!r.success) {
+          playBeep('warning');
+          setScanFeedback(fbId, r.message || 'Scan gagal.', 'error');
+          return;
+        }
+
+        playBeep('success');
+        setScanFeedback(fbId, r.message || 'Scan berhasil dicatat.', 'success');
+        await loadDashboard();
+      } catch (err) {
+        playBeep('warning');
+        setScanFeedback(fbId, err.message, 'error');
+      }
+    }
+
+    async function handleManualScanSubmit(e, mode) {
+      e.preventDefault();
+      const inputEl = mode === 'lembur'
+        ? document.getElementById('manualOvertimeInput')
+        : document.getElementById('manualScanInput');
+      const val = inputEl.value.trim();
+      if (!val) return;
+      await processScanCode(val, mode);
+      inputEl.value = '';
+      inputEl.focus();
+    }
+
+    async function startQrCamera(mode = 'absensi') {
+      activeQrMode = mode;
+      await stopQrCamera();
+      const targetId = mode === 'lembur' ? 'qrReaderLembur' : 'qrReaderAbsensi';
+      const statusEl = document.getElementById('cameraStatusText');
+
+      if (typeof Html5Qrcode === 'undefined') {
+        if (statusEl) statusEl.textContent = 'Status kamera: Pustaka kamera gagal dimuat.';
+        showGlobalBanner('Pustaka kamera QR tidak termuat.', 'error');
+        return;
+      }
+
+      if (statusEl) statusEl.textContent = 'Status kamera: Meminta izin kamera...';
+      html5QrCode = new Html5Qrcode(targetId);
+
+      try {
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 210, height: 210 } },
+          decodedText => processScanCode(decodedText, activeQrMode),
+          () => {}
+        );
+        if (statusEl) statusEl.textContent = 'Status kamera: Aktif. Arahkan kamera ke kode QR.';
+      } catch (err) {
+        const msg = err?.message || String(err) || 'Izin kamera ditolak atau tidak tersedia.';
+        if (statusEl) statusEl.textContent = `Status kamera: ${msg}`;
+        showGlobalBanner(`Gagal menyalakan kamera: ${msg}`, 'error');
+      }
+    }
+
+    async function stopQrCamera() {
+      const statusEl = document.getElementById('cameraStatusText');
+      if (html5QrCode) {
+        try {
+          await html5QrCode.stop();
+          await html5QrCode.clear();
+        } catch (_) {}
+        html5QrCode = null;
+      }
+      if (statusEl) statusEl.textContent = 'Status kamera: Nonaktif.';
+    }
+
+    // =====================================================================
+    // PEGAWAI, MANUAL, CETAK QR, REKAP & PENGATURAN
+    // =====================================================================
+    async function handleSaveEmployee(e) {
+      e.preventDefault();
+      const nip = document.getElementById('empNip').value.trim();
+      const nama = document.getElementById('empNama').value.trim();
+      const jabatan = document.getElementById('empJabatan').value.trim();
+      const bagian = document.getElementById('empBagian').value;
+      const statusApel = document.getElementById('empStatusApel').value;
+
+      try {
+        const r = await callApi('saveEmployee', { nip, nama, jabatan, bagian, statusApel });
+        if (!r.success) {
+          showGlobalBanner(r.message || 'Gagal menyimpan pegawai.', 'error');
+          return;
+        }
+        showGlobalBanner(r.message, 'success');
+        e.target.reset();
+        await loadDashboard();
+      } catch (err) {
+        showGlobalBanner(err.message, 'error');
+      }
+    }
+
+    async function handleArchiveEmployee(nip) {
+      if (!confirm(`Arsipkan pegawai dengan NIP ${nip}?`)) return;
+      try {
+        const r = await callApi('deleteEmployee', { nip });
+        showGlobalBanner(r.message || 'Pegawai diarsipkan.', r.success ? 'success' : 'error');
+        if (r.success) await loadDashboard();
+      } catch (err) {
+        showGlobalBanner(err.message, 'error');
+      }
+    }
+
+    function renderEmployeesTable() {
+      const tbody = document.getElementById('employeesTableBody');
+      if (!tbody) return;
+      const q = (document.getElementById('empSearchInput')?.value || '').trim().toLowerCase();
+      const list = (appState.employees || []).filter(p =>
+        !q ||
+        p.nip.toLowerCase().includes(q) ||
+        p.nama.toLowerCase().includes(q) ||
+        p.bagian.toLowerCase().includes(q)
+      );
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-400">Tidak ada data pegawai.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(p => `
+        <tr>
+          <td class="py-2 px-3 font-mono">${escapeHtml(p.nip)}</td>
+          <td class="py-2 px-3 font-semibold">${escapeHtml(p.nama)}</td>
+          <td class="py-2 px-3">${escapeHtml(p.jabatan)}</td>
+          <td class="py-2 px-3">${escapeHtml(p.bagian)}</td>
+          <td class="py-2 px-3">${escapeHtml(p.statusApel)}</td>
+          <td class="py-2 px-3">
+            <button type="button" onclick="handleArchiveEmployee('${escapeHtml(p.nip)}')"
+              class="text-rose-600 hover:underline font-semibold">Arsipkan</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function populateManualEmployeeSelect() {
+      const sel = document.getElementById('manualEmpSelect');
+      if (!sel) return;
+      sel.innerHTML = (appState.employees || []).map(p =>
+        `<option value="${escapeHtml(p.nip)}">${escapeHtml(p.nama)} (${escapeHtml(p.nip)}) - ${escapeHtml(p.bagian)}</option>`
+      ).join('');
+    }
+
+    async function handleManualAttendanceSubmit(e) {
+      e.preventDefault();
+      const nip = document.getElementById('manualEmpSelect').value;
+      const tanggal = document.getElementById('manualDateInput').value.trim();
+      const status = document.getElementById('manualStatusSelect').value;
+      const keterangan = document.getElementById('manualKetInput').value.trim();
+
+      try {
+        const r = await callApi('recordManualAttendance', { nip, tanggal, status, keterangan });
+        showGlobalBanner(r.message, r.success ? 'success' : 'error');
+        if (r.success) {
+          document.getElementById('manualKetInput').value = '';
+          await loadDashboard();
+        }
+      } catch (err) {
+        showGlobalBanner(err.message, 'error');
+      }
+    }
+
+    function renderQrCards() {
+      const grid = document.getElementById('qrCardsGrid');
+      if (!grid) return;
+      const filterBag = document.getElementById('qrBagianFilter')?.value || 'ALL';
+      const list = (appState.employees || []).filter(p => filterBag === 'ALL' || p.bagian === filterBag);
+
+      grid.innerHTML = list.map((p, idx) => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 break-inside-avoid">
+          <div id="qrBox_${idx}" class="w-20 h-20 shrink-0 flex items-center justify-center bg-white border border-slate-200 rounded-lg p-1"></div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold uppercase text-[#0066AE] truncate">${escapeHtml(p.bagian)}</p>
+            <p class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(p.nama)}</p>
+            <p class="text-[11px] text-slate-600 truncate">${escapeHtml(p.jabatan)}</p>
+            <p class="text-[11px] font-mono text-slate-700 mt-0.5 truncate">${escapeHtml(p.nip)} • ${escapeHtml(p.statusApel)}</p>
+          </div>
+        </div>
+      `).join('');
+
+      list.forEach((p, idx) => {
+        const box = document.getElementById(`qrBox_${idx}`);
+        const qrText = String(p.nip || p.nama || '').trim();
+        if (box && typeof QRCode !== 'undefined' && qrText) {
+          box.innerHTML = '';
+          new QRCode(box, {
+            text: qrText,
+            width: 68,
+            height: 68,
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+      });
+    }
+
+    async function loadReportData() {
+      const jenisRekap = document.getElementById('repJenis').value;
+      const tglMulai = document.getElementById('repStartDate').value.trim();
+      const tglAkhir = document.getElementById('repEndDate').value.trim();
+      const bagian = document.getElementById('repBagian').value;
+      const statusApel = document.getElementById('repStatusApel').value;
+      const tbody = document.getElementById('reportTableBody');
+
+      tbody.innerHTML = `<tr><td colspan="7" class="py-5 text-center text-slate-400">Memuat rekap...</td></tr>`;
+      try {
+        const r = await callApi('getReport', { jenisRekap, tglMulai, tglAkhir, bagian, statusApel });
+        const rows = r.rows || [];
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="7" class="py-5 text-center text-slate-400">Tidak ada data pada filter ini.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map(row => `
+          <tr>
+            <td class="py-2 px-3 font-mono">${escapeHtml(row.tanggal)}</td>
+            <td class="py-2 px-3 font-mono">${escapeHtml(row.jamScan)}</td>
+            <td class="py-2 px-3 font-mono">${escapeHtml(row.nip)}</td>
+            <td class="py-2 px-3 font-semibold">${escapeHtml(row.nama)}</td>
+            <td class="py-2 px-3">${escapeHtml(row.bagian)}</td>
+            <td class="py-2 px-3">${escapeHtml(row.status)}</td>
+            <td class="py-2 px-3">${escapeHtml(row.petugasScan)}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-5 text-center text-rose-600">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function fillSettingsForm() {
+      const s = appState.settings || {};
+      document.getElementById('setJamMasuk').value = s.jamMasuk || '07:30:00';
+      document.getElementById('setBatasTelat').value = s.batasTelat || '07:45:00';
+      document.getElementById('setRadiusAktif').checked = String(s.radiusAktif).toLowerCase() === 'true';
+      document.getElementById('setLatKantor').value = s.latKantor || '-10.1632';
+      document.getElementById('setLngKantor').value = s.lngKantor || '123.6015';
+      document.getElementById('setRadiusMeter').value = s.radiusMeter || '150';
+    }
+
+    async function handleSaveSettings(e) {
+      e.preventDefault();
+      const settings = {
+        jamMasuk: document.getElementById('setJamMasuk').value.trim(),
+        batasTelat: document.getElementById('setBatasTelat').value.trim(),
+        radiusAktif: document.getElementById('setRadiusAktif').checked ? 'true' : 'false',
+        latKantor: document.getElementById('setLatKantor').value.trim(),
+        lngKantor: document.getElementById('setLngKantor').value.trim(),
+        radiusMeter: document.getElementById('setRadiusMeter').value.trim()
+      };
+
+      try {
+        const r = await callApi('saveSettings', { settings });
+        showGlobalBanner(r.message || 'Pengaturan disimpan.', r.success ? 'success' : 'error');
+        if (r.success) await loadDashboard();
+      } catch (err) {
+        showGlobalBanner(err.message, 'error');
+      }
+    }
+
+    // Auto-restore session jika masih ada di sessionStorage
+    (function initSession() {
+      try {
+        const saved = sessionStorage.getItem('absensi_user_v2');
+        if (saved) {
+          appState.user = JSON.parse(saved);
+          if (appState.user && appState.user.username) {
+            enterApp();
+          }
+        }
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>
